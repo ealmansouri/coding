@@ -1,0 +1,113 @@
+!
+! Cisco Router Configuration
+! Hostname: CORE-RTR-01
+!
+version 15.4
+service timestamps debug datetime msec
+service timestamps log datetime msec
+no service password-encryption
+!
+hostname CORE-RTR-01
+!
+boot-start-marker
+boot-end-marker
+!
+enable secret 5 $1$mERr$hx5rVt7rPNoS4wqbXKX7m0
+!
+no aaa new-model
+!
+interface GigabitEthernet0/0
+ description Uplink to ISP
+ ip address 203.0.113.2 255.255.255.252
+ ip access-group OUTSIDE-IN in
+ duplex auto
+ speed auto
+ no shutdown
+!
+interface GigabitEthernet0/1
+ description Connection to Core Switch
+ ip address 10.10.10.1 255.255.255.0
+ duplex auto
+ speed auto
+ no shutdown
+!
+interface GigabitEthernet0/2
+ description Server VLAN
+ ip address 10.20.30.1 255.255.255.0
+ ip helper-address 10.10.10.50
+ duplex auto
+ speed auto
+ no shutdown
+!
+interface GigabitEthernet0/3
+ description Guest Network
+ ip address 172.16.100.1 255.255.255.0
+ ip access-group GUEST-FILTER in
+ duplex auto
+ speed auto
+ shutdown
+!
+interface Loopback0
+ description Management Interface
+ ip address 192.168.255.1 255.255.255.255
+!
+router ospf 100
+ router-id 192.168.255.1
+ network 10.10.10.0 0.0.0.255 area 0
+ network 10.20.30.0 0.0.0.255 area 0
+ network 192.168.255.1 0.0.0.0 area 0
+!
+router bgp 65001
+ bgp log-neighbor-changes
+ neighbor 203.0.113.1 remote-as 65000
+ neighbor 203.0.113.1 description ISP-PROVIDER
+ !
+ address-family ipv4
+  network 10.0.0.0 mask 255.0.0.0
+  neighbor 203.0.113.1 activate
+ exit-address-family
+!
+ip route 0.0.0.0 0.0.0.0 203.0.113.1
+!
+ip access-list extended OUTSIDE-IN
+ deny   ip 10.0.0.0 0.255.255.255 any
+ deny   ip 172.16.0.0 0.15.255.255 any
+ deny   ip 192.168.0.0 0.0.255.255 any
+ permit tcp any any established
+ permit icmp any any echo-reply
+ permit tcp any any eq 443
+ permit tcp any any eq 80
+ deny   ip any any log
+!
+ip access-list extended GUEST-FILTER
+ permit tcp any any eq 80
+ permit tcp any any eq 443
+ permit udp any any eq 53
+ deny   ip any 10.0.0.0 0.255.255.255
+ permit ip any any
+!
+snmp-server community public RO
+snmp-server community private RW
+snmp-server location Network-Closet-A
+snmp-server contact netadmin@company.com
+!
+banner motd ^C
+***********************************************
+*  AUTHORIZED ACCESS ONLY                    *
+*  Disconnect IMMEDIATELY if not authorized  *
+***********************************************
+^C
+!
+line con 0
+ logging synchronous
+ login
+line vty 0 4
+ exec-timeout 30 0
+ password cisco123
+ login
+ transport input ssh
+!
+ntp server 129.6.15.28
+ntp server 132.163.96.1
+!
+end
